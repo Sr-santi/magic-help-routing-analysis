@@ -1,0 +1,81 @@
+# Magic Help flow as the data shows it: node transitions counted from the `path`
+# field of the CONVERSATION column. Counts are transitions summed over all
+# 15,797 conversations (a conversation can pass an edge many times).
+# Render: d2 --sketch docs/observed_flow.d2 docs/observed_flow.svg
+vars: {
+  d2-config: {
+    layout-engine: tala
+    theme: 0
+    sketch: true
+    pad: 24
+  }
+}
+
+classes: {
+  node: {
+    width: 240
+    height: 80
+    style: {font-size: 17; bold: true; fill: "#e6f4ea"; stroke: "#3c8a55"}
+  }
+  new: {
+    width: 240
+    height: 80
+    style: {font-size: 17; bold: true; fill: "#fdf3dc"; stroke: "#b8902c"; stroke-dash: 4}
+  }
+  end: {
+    width: 240
+    height: 80
+    style: {font-size: 17; bold: true; fill: "#fbe9e7"; stroke: "#c0504d"}
+  }
+}
+
+title: "Magic Help: flow observed in the data" {
+  shape: text
+  near: top-center
+  style: {font-size: 28; bold: true}
+}
+
+legend: "dashed amber = node not in the PDF diagram\nred = conversation ends (__finish__)\nend boxes: conversations whose LAST_NODE_ID is that node" {
+  shape: text
+  near: top-left
+  style: {font-size: 14}
+}
+
+source: "source: magic_data_raw.csv, CONVERSATION.path, 15,797 conversations, 2025-09-08 to 2025-12-03; counted 2026-12-03" {
+  shape: text
+  near: bottom-right
+  style: {font-size: 14; italic: true}
+}
+
+init: "init" {shape: circle; width: 90; height: 90; style.font-size: 16}
+setup: "setup (6 nodes)\nuser_data … tone_magic_help" {class: node; width: 320; style.fill: "#e8f0fb"; style.stroke: "#4a78b5"}
+user_classifier: "user_classifier" {class: node}
+guide: "magic_help_guide" {class: node}
+eval: "magic_help_skill_eval\n(waits for user input)" {class: new}
+router: "user_inquiry_classifier\nrouter" {shape: hexagon; width: 320; height: 100; style: {font-size: 16; bold: true; fill: "#fdf3dc"; stroke: "#b8902c"}}
+rag: "magic_help_rag" {class: node}
+feedback: "feedback" {class: node}
+summary: "feedback_summary" {class: node}
+goodbye: "goodbye_magic_help\nends: 55" {class: end}
+error: "magic_help_skill_error\nends: 1,820" {class: end}
+waiting: "waiting at guide, no reply\nends: 13,822" {class: end; style.stroke-dash: 4; style.fill: "#f3f3f3"; style.stroke: "#888888"}
+
+init -> setup: "15,795"
+setup -> user_classifier: "15,567"
+setup -> error: "228" {style.stroke: "#c0504d"}
+user_classifier -> guide: "15,566"
+guide -> eval: "32,452"
+guide -> error: "325" {style.stroke: "#c0504d"}
+guide -> waiting: "user leaves" {style.stroke-dash: 4}
+eval -> router: "32,428"
+eval -> error: "19" {style.stroke: "#c0504d"}
+router -> rag: "16,412 need info"
+router -> guide: "15,219 ambiguous"
+router -> feedback: "344 not satisfied"
+router -> goodbye: "56 quit"
+router -> error: "397" {style.stroke: "#c0504d"}
+rag -> guide: "15,567"
+rag -> error: "845" {style.stroke: "#c0504d"}
+feedback -> eval: "247"
+eval -> summary: "247"
+summary -> guide: "247"

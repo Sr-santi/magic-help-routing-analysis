@@ -1,0 +1,22 @@
+[project]
+name = "challenge-4"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "es-core-news-md",
+    "gliner>=0.2.30",
+    "ipykernel>=7.4.0",
+    "matplotlib>=3.11.2",
+    "nbconvert>=7.17.2",
+    "nltk>=3.10.4",
+    "pandas>=3.1.0",
+    "protobuf>=7.36.2",
+    "pt-core-news-md",
+    "scikit-learn>=1.9.1",
+    "sentencepiece>=0.2.3",
+    "spacy>=3.8.18",
+]
+
+[tool.uv.sources]
+es-core-news-md = { url = "https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl" }
+pt-core-news-md = { url = "https://github.com/explosion/spacy-models/releases/download/pt_core_news_md-3.8.0/pt_core_news_md-3.8.0-py3-none-any.whl" }

@@ -1,0 +1,88 @@
+# Plan: cheap steps on all rows, expensive steps on as few rows as possible.
+# Render: d2 --sketch docs/solution_plan.d2 docs/solution_plan.svg
+vars: {
+  d2-config: {
+    layout-engine: dagre
+    theme: 0
+    sketch: true
+    pad: 24
+  }
+}
+
+direction: down
+
+classes: {
+  cheap: {
+    width: 300
+    height: 96
+    style: {font-size: 16; fill: "#e6f4ea"; stroke: "#3c8a55"}
+  }
+  mid: {
+    width: 300
+    height: 96
+    style: {font-size: 16; fill: "#fdf3dc"; stroke: "#b8902c"}
+  }
+  dear: {
+    width: 300
+    height: 96
+    style: {font-size: 16; fill: "#fbe9e7"; stroke: "#c0504d"}
+  }
+  out: {
+    width: 300
+    height: 96
+    style: {font-size: 16; bold: true; fill: "#e8f0fb"; stroke: "#4a78b5"}
+  }
+}
+
+title: "Reto IV: analysis plan" {
+  shape: text
+  near: top-center
+  style: {font-size: 28; bold: true}
+}
+
+legend: "green = pandas / regex, all rows\namber = spaCy + sklearn, filtered rows\nred = LLM or hand reading, small sample" {
+  shape: text
+  near: top-left
+  style: {font-size: 14}
+}
+
+source: "row counts: magic_data_raw.csv, measured 2026-12-03" {
+  shape: text
+  near: bottom-right
+  style: {font-size: 14; italic: true}
+}
+
+raw: "0 · Raw CSV\n15,797 conversations" {class: cheap}
+parse: "1 · Parse JSON + path\noutcome label per conversation" {class: cheap}
+funnel: "Routing metrics\nfunnel, loops, error rate per node" {class: out}
+bounce: "6,180 with no user message\nfunnel only, no NLP" {class: cheap; style.stroke-dash: 4}
+msgs: "2 · User messages only\n32,699 in 9,617 conversations" {class: cheap}
+rules: "Rules: language, code/log,\nerror codes, length, acks" {class: cheap}
+clean: "3 · Dedupe, drop acks,\nstrip code, cap 1,000 chars" {class: cheap}
+
+ner: "4a · NER strategies\nspaCy · rules · GLiNER" {class: mid}
+jev: "4c · Jev router audit\n2,650 last messages\nUS$0.07" {class: mid}
+lda: "4b · LDA strategies\nk, input unit, vocabulary" {class: mid}
+
+gold: "5 · Gold sample, 176 msgs\nsilver = 2 of 3: Jev router,\nDeepSeek, Gemini Lite" {class: dear}
+score: "Scorecard\nF1 · coherence · diversity\nAUC · cost" {class: out}
+patterns: "6 · Ended vs continued\nlogistic regression + lift" {class: mid}
+recs: "7 · Routing\nrecommendations" {class: out}
+
+raw -> parse
+parse -> funnel
+parse -> bounce
+parse -> msgs
+msgs -> rules
+rules -> clean
+clean -> ner
+clean -> lda
+clean -> jev
+jev -> score
+clean -> gold: "sample"
+gold -> score: "labels"
+ner -> score
+lda -> score
+score -> patterns: "best strategy"
+funnel -> patterns: "features"
+patterns -> recs

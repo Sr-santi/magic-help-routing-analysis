@@ -1,0 +1,80 @@
+# Magic Help prompt flow, as drawn in the challenge PDF (page 3).
+# Render: d2 --sketch docs/prompt_flow.d2 docs/prompt_flow.svg
+vars: {
+  d2-config: {
+    layout-engine: dagre
+    theme: 0
+    sketch: true
+    pad: 24
+  }
+}
+
+classes: {
+  setup: {
+    width: 190
+    height: 70
+    style: {font-size: 16; fill: "#e8f0fb"; stroke: "#4a78b5"}
+  }
+  node: {
+    width: 230
+    height: 80
+    style: {font-size: 17; bold: true; fill: "#e6f4ea"; stroke: "#3c8a55"}
+  }
+  end: {
+    width: 230
+    height: 80
+    style: {font-size: 17; bold: true; fill: "#fbe9e7"; stroke: "#c0504d"}
+  }
+}
+
+title: "Magic Help: prompt flow (as documented)" {
+  shape: text
+  near: top-center
+  style: {font-size: 28; bold: true}
+}
+
+source: "source: NLP Avanzado, Reto IV (Bourbaki), page 3 diagram, read 2026-12-03" {
+  shape: text
+  near: bottom-right
+  style: {font-size: 14; italic: true}
+}
+
+direction: down
+
+init: "INIT\nuser_id" {shape: circle; width: 100; height: 100; style.font-size: 16}
+
+gather: "Context & data gathering" {
+  style: {font-size: 18; fill: "#f4f8fd"; stroke: "#4a78b5"}
+  grid-columns: 5
+  user_data: USER_DATA {class: setup}
+  user_metric: USER_METRIC {class: setup}
+  genai: "GENAI_LEARNING\n_STATUS" {class: setup}
+  skills: USER_SKILLS {class: setup}
+  tone: "CONTEXT &\nTONE CALC" {class: setup; style: {fill: "#fdf3dc"; stroke: "#b8902c"}}
+}
+
+user_classifier: "USER_CLASSIFIER\nassess proficiency" {class: node; style: {fill: "#fdf3dc"; stroke: "#b8902c"}}
+guide: "MAGIC_HELP_GUIDE\nmain speaker / answerer" {class: node}
+input: "User input" {shape: parallelogram; width: 170; height: 64; style.font-size: 16}
+router: "USER_INQUIRY_CLASSIFIER\nrouter" {shape: diamond; width: 300; height: 150; style: {font-size: 16; bold: true; fill: "#fdf3dc"; stroke: "#b8902c"}}
+rag: "MAGIC_HELP_RAG\nsearch docs" {class: node}
+feedback: "FEEDBACK\nask for details" {class: node}
+summary: "FEEDBACK_SUMMARY\ncategorize issue" {class: node}
+goodbye: "GOODBYE_MAGIC_HELP" {class: node}
+error: "SYNTAX_ERROR" {class: end}
+finish: "Finish" {shape: circle; width: 100; height: 100; style.font-size: 16}
+
+init -> gather
+gather -> user_classifier
+user_classifier -> guide
+guide -> input
+input -> router
+router -> guide: "ambiguous / chat"
+router -> rag: "need info / code"
+rag -> guide
+router -> feedback: "not satisfied"
+feedback -> summary
+summary -> guide
+router -> goodbye: quit
+goodbye -> finish
+error -> finish
