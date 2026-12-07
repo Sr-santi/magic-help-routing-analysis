@@ -1,5 +1,5 @@
 # Plan: cheap steps on all rows, expensive steps on as few rows as possible.
-# Render: d2 --sketch docs/solution_plan.d2 docs/solution_plan.svg
+# Render: d2 docs/solution_plan.d2 docs/solution_plan.svg
 vars: {
   d2-config: {
     layout-engine: dagre
@@ -13,23 +13,23 @@ direction: down
 
 classes: {
   cheap: {
-    width: 300
-    height: 96
+    width: 340
+    height: 112
     style: {font-size: 16; fill: "#e6f4ea"; stroke: "#3c8a55"}
   }
   mid: {
-    width: 300
-    height: 96
+    width: 340
+    height: 112
     style: {font-size: 16; fill: "#fdf3dc"; stroke: "#b8902c"}
   }
   dear: {
-    width: 300
-    height: 96
+    width: 340
+    height: 112
     style: {font-size: 16; fill: "#fbe9e7"; stroke: "#c0504d"}
   }
   out: {
-    width: 300
-    height: 96
+    width: 340
+    height: 112
     style: {font-size: 16; bold: true; fill: "#e8f0fb"; stroke: "#4a78b5"}
   }
 }
@@ -57,16 +57,16 @@ parse: "1 · Parse JSON + path\noutcome label per conversation" {class: cheap}
 funnel: "Routing metrics\nfunnel, loops, error rate per node" {class: out}
 bounce: "6,180 with no user message\nfunnel only, no NLP" {class: cheap; style.stroke-dash: 4}
 msgs: "2 · User messages only\n32,699 in 9,617 conversations" {class: cheap}
-rules: "Rules: language, code/log,\nerror codes, length, acks" {class: cheap}
+rules: "Message flags (regex):\ncode/log, error text, acks, language\n(code stripped, es/pt first, lingua)" {class: cheap}
 clean: "3 · Dedupe, drop acks,\nstrip code, cap 1,000 chars" {class: cheap}
 
-ner: "4a · NER strategies\nspaCy · rules · GLiNER" {class: mid}
-jev: "4c · Jev router audit\n2,650 last messages\nUS$0.07" {class: mid}
-lda: "4b · LDA strategies\nk, input unit, vocabulary" {class: mid}
+ner: "4a · NER strategies\nregex patterns · spaCy es/pt/en\nGLiNER · F1 per language" {class: mid}
+jev: "4c · Jev router audit\n2,650 last messages\n+ language check, 600 msgs" {class: mid}
+lda: "4b · Topics: BERTopic\nmultilingual, 120-token pieces\nLDA kept as comparison" {class: mid}
 
-gold: "5 · Gold sample, 176 msgs\nsilver = 2 of 3: Jev router,\nDeepSeek, Gemini Lite" {class: dear}
-score: "Scorecard\nF1 · coherence · diversity\nAUC · cost" {class: out}
-patterns: "6 · Ended vs continued\nlogistic regression + lift" {class: mid}
+gold: "5 · Gold sample\nby outcome, 40+ per language\nsilver = 2 of 3 chat models" {class: dear}
+score: "Scorecard\nF1 · language NMI · silhouette gap\nAUC · cost" {class: out}
+patterns: "6 · Who leaves, two targets\nended (crash) per conversation\nsilent after an answer per message" {class: mid}
 recs: "7 · Routing\nrecommendations" {class: out}
 
 raw -> parse

@@ -1,0 +1,66 @@
+# Why the topic model changed: LDA on one shared vocabulary vs BERTopic on multilingual embeddings.
+# Render: d2 docs/topic_models.d2 docs/topic_models.svg
+vars: {
+  d2-config: {
+    layout-engine: dagre
+    theme: 0
+    sketch: true
+    pad: 24
+  }
+}
+
+direction: right
+
+classes: {
+  step: {
+    width: 260
+    height: 96
+    style: {font-size: 16; fill: "#fdf3dc"; stroke: "#b8902c"}
+  }
+  good: {
+    width: 260
+    height: 96
+    style: {font-size: 16; fill: "#e6f4ea"; stroke: "#3c8a55"}
+  }
+  bad: {
+    width: 260
+    height: 96
+    style: {font-size: 16; fill: "#fbe9e7"; stroke: "#c0504d"}
+  }
+}
+
+title: "Topics: why LDA split by language and BERTopic does not" {
+  shape: text
+  near: top-center
+  style: {font-size: 26; bold: true}
+}
+
+text: "User text, code stripped\n9,309 conversations\nes · pt · en" {class: good}
+
+lda: "LDA (comparison)" {
+  style: {fill: "#fff8f6"; stroke: "#c0504d"; font-size: 18; bold: true}
+  vocab: "One word-count vocabulary\nfor all three languages" {class: step}
+  model: "Topics = words that\nappear together" {class: step}
+  result: "\"criar\" and \"crear\" never\nco-occur, so language\nbecomes a topic" {class: bad}
+  vocab -> model -> result
+}
+
+bt: "BERTopic (pick)" {
+  style: {fill: "#f4fbf6"; stroke: "#3c8a55"; font-size: 18; bold: true}
+  pieces: "Cut each message into\n120-token pieces" {class: step}
+  embed: "Multilingual embedding\nsame meaning, close vectors\nin any language" {class: step}
+  group: "UMAP + KMeans\ngroups by meaning" {class: step}
+  words: "c-TF-IDF words\nonly describe the groups" {class: good}
+  pieces -> embed -> group -> words
+}
+
+check: "Checks for both\nlanguage NMI · diversity · NPMI\nLDA: seed stability\nBERTopic: silhouette vs shuffled" {
+  width: 300
+  height: 120
+  style: {font-size: 16; bold: true; fill: "#e8f0fb"; stroke: "#4a78b5"}
+}
+
+text -> lda.vocab
+text -> bt.pieces
+lda.result -> check
+bt.words -> check
