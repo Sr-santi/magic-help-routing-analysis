@@ -1,4 +1,5 @@
-# Plan: cheap steps on all rows, expensive steps on as few rows as possible.
+# Analysis plan: one box per notebook section, numbered like the notebook.
+# Each box: what the step does, what comes out, which tool.
 # Render: d2 docs/solution_plan.d2 docs/solution_plan.svg
 vars: {
   d2-config: {
@@ -12,77 +13,91 @@ vars: {
 direction: down
 
 classes: {
-  cheap: {
-    width: 340
-    height: 112
+  free: {
     style: {font-size: 16; fill: "#e6f4ea"; stroke: "#3c8a55"}
   }
-  mid: {
-    width: 340
-    height: 112
+  local: {
     style: {font-size: 16; fill: "#fdf3dc"; stroke: "#b8902c"}
   }
-  dear: {
-    width: 340
-    height: 112
+  paid: {
     style: {font-size: 16; fill: "#fbe9e7"; stroke: "#c0504d"}
   }
   out: {
-    width: 340
-    height: 112
-    style: {font-size: 16; bold: true; fill: "#e8f0fb"; stroke: "#4a78b5"}
+    style: {font-size: 16; fill: "#e8f0fb"; stroke: "#4a78b5"}
+  }
+  phase: {
+    style: {font-size: 20; bold: true; fill: "#ffffff"; stroke: "#9aa3ad"; stroke-dash: 3}
   }
 }
 
-title: "Reto IV: analysis plan" {
+title: "Analysis plan: what each notebook step does" {
   shape: text
   near: top-center
   style: {font-size: 28; bold: true}
 }
 
-legend: "green = pandas / regex, all rows\namber = spaCy + sklearn, filtered rows\nred = LLM or hand reading, small sample" {
+legend: "green = pandas / regex, every row, free\namber = local models, every row, free\nred = paid chat models, samples only\nblue = results" {
   shape: text
   near: top-left
   style: {font-size: 14}
 }
 
-source: "row counts: magic_data_raw.csv, measured 2026-12-03" {
+source: "counts: magic_data_raw.csv, run of 2026-12-07" {
   shape: text
   near: bottom-right
   style: {font-size: 14; italic: true}
 }
 
-raw: "0 · Raw CSV\n15,797 conversations" {class: cheap}
-parse: "1 · Parse JSON + path\noutcome label per conversation" {class: cheap}
-funnel: "Routing metrics\nfunnel, loops, error rate per node" {class: out}
-bounce: "6,180 with no user message\nfunnel only, no NLP" {class: cheap; style.stroke-dash: 4}
-msgs: "2 · User messages only\n32,699 in 9,617 conversations" {class: cheap}
-rules: "Message flags (regex):\ncode/log, error text, acks, language\n(code stripped, es/pt first, lingua)" {class: cheap}
-clean: "3 · Dedupe, drop acks,\nstrip code, cap 1,000 chars" {class: cheap}
+A: "A · Structure, no text analysis" {
+  class: phase
+  s1: "1 · PARSE\n\nRead each conversation's JSON and node path.\nLabel how it ended: error, abandoned,\nbounced, goodbye or feedback.\n\n→ 15,797 conversations, 1 outcome each" {class: free}
+  s2: "2 · ROUTING METRICS\n\nCount where conversations stop\nand how often each node crashes.\n\n→ funnel, crash rate per node" {class: free}
+  s3: "3 · USER MESSAGES\n\nOne row per user message, with the\nrouter's decision for it (need_info, chat, …).\n6,180 conversations have none: step 2 only.\n\n→ 32,699 messages, 9,617 conversations" {class: free}
+}
 
-ner: "4a · NER strategies\nregex patterns · spaCy es/pt/en\nGLiNER · F1 per language" {class: mid}
-jev: "4c · Jev router audit\n2,650 last messages\n+ language check, 600 msgs" {class: mid}
-lda: "4b · Topics: BERTopic\nmultilingual, 120-token pieces\nLDA kept as comparison" {class: mid}
+B: "B · Cheap checks on every message" {
+  class: phase
+  s4: "4 · MESSAGE FLAGS (REGEX)\n\nMark each message: is_code, has_error_text,\nis_ack (≤ 3 words), lang (es / pt / en / other).\n\n→ 4 columns per message" {class: free}
+  s5: "5 · CLEAN\n\nCut to 1,000 characters, drop acks, remove\nduplicates; strip code for topics only.\n\n→ 27,428 messages, 24.9 M → 6.1 M characters" {class: free}
+}
 
-gold: "5 · Gold sample\nby outcome, 40+ per language\nsilver = 2 of 3 chat models" {class: dear}
-score: "Scorecard\nF1 · language NMI · silhouette gap\nAUC · cost" {class: out}
-patterns: "6 · Who leaves, two targets\nended (crash) per conversation\nsilent after an answer per message" {class: mid}
-recs: "7 · Routing\nrecommendations" {class: out}
+C: "C · Reference labels from paid models (samples)" {
+  class: phase
+  s6: "6 · LANGUAGE CHECK\n\nJev names the language of 600 random\nmessages; step 4's lang is scored against it.\n\n→ 96% agree (first version: 80%)" {class: paid}
+  s6a: "6a · SILVER LABELS\n\n219 last messages, by outcome, ≥ 40 per language.\n3 chat models give intent + entities;\n2 of 3 agreeing = the silver label.\n\n→ the answer key for 6b and 6c" {class: paid}
+  s6c: "6c · ROUTER AUDIT\n\nJev re-reads 2,650 last messages:\ndid the router pick the right node?\n\n→ router matches silver 47%, Jev 95%" {class: paid}
+}
 
-raw -> parse
-parse -> funnel
-parse -> bounce
-parse -> msgs
-msgs -> rules
-rules -> clean
-clean -> ner
-clean -> lda
-clean -> jev
-jev -> score
-clean -> gold: "sample"
-gold -> score: "labels"
-ner -> score
-lda -> score
-score -> patterns: "best strategy"
-funnel -> patterns: "features"
-patterns -> recs
+D: "D · Compare methods, keep the best" {
+  class: phase
+  s6b: "6b · ENTITIES (NER)\n\nFind tools, node names and error codes.\nTry regex patterns, spaCy, GLiNER, chat models;\nF1 against silver, per language.\n\n→ regex patterns: F1 0.65, free, same in es / pt / en" {class: local}
+  s7: "7 · TOPICS\n\nEmbed messages (multilingual model), group them\n(UMAP + KMeans), name groups with chat models.\nKeep k where topics don't just follow language.\n\n→ BERTopic, 10 topics (LDA failed this check)" {class: local}
+}
+
+E: "E · Who leaves" {
+  class: phase
+  s8a: "8a · ENDED (CRASH)\n\nPer conversation, logistic regression, grouped by user.\nFeatures added in 3 layers: routing (2),\n+ message flags (4), + entities and topics (6b, 7).\n\n→ ROC-AUC 0.68 → 0.71 → 0.73" {class: local}
+  s8b: "8b · QUIET AFTER AN ANSWER\n\nPer answered message, same model and layers.\n\n→ ROC-AUC 0.65 → 0.65 → 0.66: hard to predict" {class: local}
+}
+
+R: "RESULTS\n\nCost ledger (US$0.52, 4,057 paid calls, ~19 min),\nscorecards, 9 findings, 5 recommendations.\nStep 9: 10 conversations read by hand to check them." {class: out}
+
+A.s1 -> A.s2
+A.s1 -> A.s3
+A.s3 -> B.s4
+B.s4 -> B.s5
+B.s4 -> C.s6: "lang"
+B.s5 -> C.s6a: "sample"
+B.s5 -> C.s6c: "last messages"
+B.s5 -> D.s6b
+B.s5 -> D.s7
+C.s6a -> D.s6b: "answer key"
+C.s6a -> C.s6c: "answer key"
+A.s2 -> E.s8a: "routing"
+B.s4 -> E.s8a: "flags"
+D.s6b -> E.s8a: "entities"
+D.s7 -> E.s8a: "topics"
+E.s8a -> E.s8b: "same features"
+E.s8a -> R
+E.s8b -> R
+C.s6c -> R
