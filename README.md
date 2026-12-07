@@ -58,7 +58,7 @@ Messages: 79,370. 46,671 from the assistant, 32,699 from users.
 
 ## Notebook
 
-[`magic_help_analysis.ipynb`](magic_help_analysis.ipynb), executed, with every output. It opens with the results at a glance; each section starts with its question and answer. Plan: [`docs/solution_plan.svg`](docs/solution_plan.svg). Why the topic model changed: [`docs/topic_models.svg`](docs/topic_models.svg). Cheap steps run on every row; the paid models see only samples.
+[`magic_help_analysis.ipynb`](magic_help_analysis.ipynb), executed, with every output. It opens with the results at a glance; each section starts with its question and answer. Plan: [`docs/solution_plan.svg`](docs/solution_plan.svg). Why the topic model changed: [`docs/topic_models.svg`](docs/topic_models.svg). Visual report: [`docs/report.html`](docs/report.html) (open in a browser). Cheap steps run on every row; the paid models see only samples.
 
 | Step | Input | Tool |
 |---|---|---|

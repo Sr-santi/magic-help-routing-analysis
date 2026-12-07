@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magic Help routing analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a project write-up for the person who commissioned it, to review and comment on
+   IDEA a transit authority's service report: one route of stations, each with its load and fare
+   PICTURE the pipeline as a route of stations, bar width = rows that reach each step, paid steps marked with their cost
+   COLOUR deep green first screen, white, lime-white for marks, coral only for crashes
+   TYPE Inter Tight 700 for titles and figures, Inter for text
+   LAYOUT finding and figures across the top, the route full width under them; white sections below, text beside its graphic */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1714);--ink:light-dark(#14201c,#e7eee9);--mute:light-dark(#55625d,#9fb0a8);--rule:light-dark(#d9e0dc,#2a3832);--green:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--teal:light-dark(#00463c,#7fd1b9);--soft:light-dark(#eef4f0,#18231f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(32px,4.6vw,50px);margin:0 0 14px;max-width:22ch}
+h2{font-size:clamp(24px,2.6vw,32px);margin:0 0 10px;max-width:30ch}
+h3{font-size:18px;margin:18px 0 6px;letter-spacing:-.01em}
+p{margin:0 0 12px;max-width:68ch}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--green);color:#fff}
+.top p{color:#d6e6df}
+.lede{font-size:17px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:0;border-top:2px solid var(--lime);margin:22px 0 26px}
+.figs div{padding:12px 16px 4px 0}
+.figs .num{font-size:clamp(28px,3.4vw,40px);color:var(--lime);display:block;white-space:nowrap}
+.figs span:last-child{font-size:14px;color:#cfe0d8}
+.route{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) max-content max-content;column-gap:14px;row-gap:7px;align-items:center;font-size:14px}
+.route .h{color:#b9d3c8;font-size:13px;border-bottom:1px solid #2f6b5f;padding-bottom:4px}
+.route .s{color:#fff}
+.route .s b{font-weight:600}
+.track{height:18px;position:relative}
+.bar{height:100%;background:color-mix(in srgb,var(--lime) 55%,transparent);border-radius:2px}
+.bar.paid{background:var(--lime)}
+.route .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:#e6f5c8}
+.route .c{white-space:nowrap;font-variant-numeric:tabular-nums;color:#fff;text-align:right}
+.key{font-size:13px;color:#b9d3c8;margin-top:12px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin:0 6px 0 0}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg);overflow-x:auto}
+nav a{flex:none;text-decoration:none;font-size:14px;padding:10px 12px;border-radius:6px;color:var(--mute)}
+nav a:hover,nav a:focus-visible{background:var(--soft);color:var(--ink)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+section+section{border-top:1px solid var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,56px);align-items:start}
+.dia{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:#fff;padding:8px}
+.dia img{display:block;width:100%;min-width:640px;height:auto}
+.cap{font-size:14px;color:var(--mute);margin-top:8px}
+.rows{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:6px 12px;align-items:center;font-size:14px}
+.rows .t{height:16px;background:var(--soft);border-radius:2px}
+.rows .t i{display:block;height:100%;background:var(--teal);border-radius:2px}
+.rows .t i.bad{background:var(--coral)}
+.rows .t i.paid{background:color-mix(in srgb,var(--mute) 70%,transparent)}
+.rows .t i.q{background:color-mix(in srgb,var(--teal) 35%,transparent)}
+.rows .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stackbar{display:flex;height:44px;border-radius:4px;overflow:hidden;margin:8px 0 6px}
+.stackbar span{display:flex;align-items:center;padding-left:8px;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+th.n{text-align:right}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.pick td{background:var(--soft)}
+.big{font-family:"Inter Tight",Inter,sans-serif;font-size:clamp(34px,5vw,52px);font-weight:700;line-height:1;letter-spacing:-.02em}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:16px;margin:10px 0 16px}
+.duo div{border-top:3px solid var(--rule);padding-top:8px}
+.duo div.good{border-color:var(--teal)}
+.duo div.bad{border-color:var(--coral)}
+ol.recs{padding-left:1.3em;max-width:72ch}
+ol.recs li{margin-bottom:10px}
+.ask{background:var(--soft)}
+.ask ul{padding-left:1.2em;max-width:72ch}
+.ask li{margin-bottom:8px}
+.cols{columns:2 24em;column-gap:clamp(20px,4vw,56px)}
+.cols p{break-inside:avoid}
+.mixrow{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:10px;align-items:center;font-size:14px;margin-bottom:6px}
+.mixrow em{font-style:normal;color:var(--mute)}
+.stackbar.thin{height:22px;margin:0}
+@media(max-width:600px){.mixrow{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.route{grid-template-columns:minmax(0,1fr) max-content max-content}.route .track{grid-column:1/-1;order:0}.route .h.hb{display:none}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:no-preference){.bar{animation:grow .9s ease-out both}@keyframes grow{from{width:0}}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Magic Help users leave by going silent, and "ended" almost always means crashed</h1>
+<p class="lede">We analysed 15,797 conversations. Free checks run on every message; paid models only see small samples.</p>
+<div class="figs">
+<div><span class="num">15,797</span><span>conversations, Sep–Dec 2025</span></div>
+<div><span class="num">88%</span><span>of conversations just stop</span></div>
+<div><span class="num">47%</span><span>router decisions that match the label (Jev 95%)</span></div>
+<div><span class="num">US$0.52</span><span>4,057 paid calls, about 19 min</span></div>
+</div>
+
+</div></header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#glance">Results</a><a href="#plan">How it works</a><a href="#flow">The flow</a><a href="#flags">The regex</a><a href="#leave">Where users leave</a><a href="#lang">Language</a><a href="#ner">NER</a><a href="#router">Router audit</a><a href="#topics">Topics</a><a href="#who">Who leaves</a><a href="#cost">Cost and time</a><a href="#recs">Recommendations</a><a href="#changed">What changed</a>
+</nav>
+
+<main>
+<section class="band" id="glance"><div class="wrap">
+<h2>Results at a glance</h2>
+<div class="scroll"><table>
+<thead><tr><th>Question</th><th>Answer</th><th>Details</th></tr></thead>
+<tbody>
+<tr><td>Where do users leave?</td><td>88% just stop writing. When a conversation "ends", it crashed (97%). 46% of crashes come right after documentation search.</td><td><a href="#leave">Where users leave</a></td></tr>
+<tr><td>Does the router pick the right node?</td><td>It matches the reference label 47% of the time. Jev matches it 95%.</td><td><a href="#router">Router audit</a></td></tr>
+<tr><td>Which language do users write in?</td><td>65% Spanish, 18% Portuguese, 7% English. Our rule agrees with Jev on 96%.</td><td><a href="#lang">Language</a></td></tr>
+<tr><td>How do we find tools, nodes and errors?</td><td>Regex patterns: F1 0.65, free, the same in all three languages.</td><td><a href="#ner">NER</a></td></tr>
+<tr><td>What do users ask about?</td><td>10 topics. API integration (30%) and node configuration (23%) crash most, against 17% on average.</td><td><a href="#topics">Topics</a></td></tr>
+<tr><td>Can we predict who leaves?</td><td>Crashes, partly (ROC-AUC 0.73). Going quiet, barely (0.66).</td><td><a href="#who">Who leaves</a></td></tr>
+<tr><td>What did it cost?</td><td>US$0.52 and about 19 minutes.</td><td><a href="#cost">Cost</a></td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="plan"><div class="wrap">
+<h2>How the analysis works</h2>
+<p>One box per notebook step, in order. Each box says what the step does and what comes out.</p>
+<div class="dia"><a href="solution_plan.svg"><img src="solution_plan.svg" alt="Analysis plan, one box per notebook step: parse, routing metrics, user messages, message flags, clean, language check, silver labels, router audit, entities, topics, ended, quiet after an answer, results"></a></div>
+<p class="cap">Green and amber steps run on every message, for free. Red steps call paid models on samples only. Open for full size.</p>
+</div></section>
+
+<section class="band" id="flow"><div class="wrap">
+<h2>The real flow has a node the PDF doesn't show</h2>
+<p>Left: the flow in the PDF. Right: the flow in the data, read from each conversation's <code>path</code> field. Two differences: a waiting node, <code>magic_help_skill_eval</code>, sits between the guide and the router, and six nodes can lead to the error node.</p>
+<div class="two">
+<div><div class="dia"><a href="prompt_flow.svg"><img src="prompt_flow.svg" alt="Prompt flow from the PDF"></a></div><p class="cap">As documented, PDF page 3.</p></div>
+<div><div class="dia"><a href="observed_flow.svg"><img src="observed_flow.svg" alt="Observed flow with visit counts per edge"></a></div><p class="cap">As observed, with counts per edge. Open either for full size.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="flags"><div class="wrap">
+<h2>The two sets of regex</h2>
+<p><b>Message flags</b> tag every message; the "who leaves" models use them. <b>NER patterns</b> find tools, node names and error codes in the text.</p>
+<h3>Message flags, on all 32,699 user messages</h3>
+<div class="scroll"><table>
+<thead><tr><th>flag</th><th>true when</th><th>example</th><th class="n">share</th></tr></thead>
+<tbody>
+<tr><td><code>is_code</code></td><td>the first 5,000 characters hold a <code>```</code> fence, <code>Traceback</code>, a JSON key, a line starting with <code>def</code>, <code>import</code>, <code>const</code>, <code>function</code> or <code>SELECT</code>, <code>=&gt;</code>, or a closing tag; or more than 12% of them are symbols</td><td><code>{"next_node_ids": [&hellip;]}</code></td><td class="n">11.7%</td></tr>
+<tr><td><code>has_error_text</code></td><td>a word ending in <code>_error</code>, <code>bad_request</code>, <code>invalid_routing</code>, <code>httpError</code>, <code>Traceback</code>, <code>syntax error</code>, <code>Error building compiled_code</code>, or a 4xx/5xx code followed by "error", "bad request" or "internal"</td><td><code>400: Error building compiled_code</code></td><td class="n">7.6%</td></tr>
+<tr><td><code>is_ack</code></td><td>3 words or fewer</td><td>"si", "ok gracias", "quero"</td><td class="n">12.8%</td></tr>
+<tr><td><code>lang</code></td><td>code stripped; under 3 words left is <i>other</i>; Spanish or Portuguese function words decide first; lingua otherwise (see Language)</td><td>"dame un prompt para el nodo" &rarr; es</td><td class="n">es 65%</td></tr>
+</tbody></table></div>
+<p class="cap">Before a crash, the last message is code 19% of the time (9% before going quiet) and has error text 14% of the time (5%).</p>
+<h3>NER patterns (strategy B), one per entity type</h3>
+<div class="scroll"><table>
+<thead><tr><th>type</th><th>matches</th><th>example</th><th class="n">F1</th></tr></thead>
+<tbody>
+<tr><td><code>TOOL</code></td><td>one of 58 hand-picked names: Magic Flow, Verdiflow, MCP, GPT, Gemini, Python, SQL, JSON, API, Jira, Slack, Google Sheets, n8n&hellip;</td><td>"con <b>Python</b>"</td><td class="n">0.70</td></tr>
+<tr><td><code>NODE</code></td><td>a <code>snake_case</code> or <code>UPPER_SNAKE</code> word that is not already an error</td><td><b>mr_case_init</b>, <b>BUSCAR_DOCUMENTO</b></td><td class="n">0.64</td></tr>
+<tr><td><code>ERROR</code></td><td>the error-text regex above, without <code>Traceback</code></td><td><b>inputs_not_found_in_context_error</b></td><td class="n">0.56</td></tr>
+</tbody></table></div>
+<p class="cap">F1 on 219 labelled messages. Weak point: a tool missing from the list is never found.</p>
+</div></section>
+
+<section class="band" id="leave"><div class="wrap two">
+<div>
+<h2>88% of conversations just stop; most crashes follow documentation search</h2>
+<p>38% never reply to the greeting. 50% stop after writing. Only 55 say goodbye. Of the 1,875 conversations that "ended", 1,820 crashed.</p>
+<p>845 crashes (46%) come right after <code>magic_help_rag</code>, the documentation search.</p>
+</div>
+<div>
+<div class="stackbar" id="outcomes"></div>
+<div class="legend" id="outLegend"></div>
+<h3>Crashes by the node before them</h3>
+<div class="rows" id="crash"></div>
+</div>
+</div></section>
+
+<section class="band" id="lang"><div class="wrap two">
+<div>
+<h2>Language is now read from the user's own words</h2>
+<p>The first version counted stopwords on the whole message, so pasted code and English tech terms made Spanish look English.</p>
+<p>Now code is removed first, Spanish and Portuguese words decide, and lingua handles the rest. Jev labelled 600 random messages to check it (US$0.01).</p>
+<p class="cap">Messages now: 65% Spanish, 18% Portuguese, 7% English, 10% too short to tell (were 54%, 14%, 16%, 16%).</p>
+</div>
+<div><div class="rows" id="langRows"></div><p class="cap">Agreement with Jev on which language the user writes in, 600 messages.</p></div>
+</div></section>
+
+<section class="band" id="ner"><div class="wrap two">
+<div>
+<h2>Regex patterns are the best free entity finder, in every language</h2>
+<p>Each method is scored against a silver label (2 of 3 chat models agree) on 219 messages, at least 40 per language.</p>
+<p>Regex patterns: F1 0.65, almost no time. spaCy: 0.12, it doesn't know node names or error codes. GLiNER: 0.41, slow. Chat models score higher, partly because they made the label.</p>
+</div>
+<div><div class="rows" id="nerRows"></div><p class="cap">Teal: picked. Pale: other free methods. Grey: paid. Right: F1, then cost or time per 1,000 messages.</p>
+<div class="scroll"><table>
+<thead><tr><th>F1 by language</th><th class="n">es (139)</th><th class="n">pt (40)</th><th class="n">en (40)</th></tr></thead>
+<tbody id="nerLang"></tbody></table></div>
+<p class="cap">pt and en have 40 messages each: differences under 0.15 are noise.</p></div>
+</div></section>
+
+<section class="band" id="router"><div class="wrap two">
+<div>
+<h2>The router sends half the messages to chat, but most are questions</h2>
+<p>47% of messages go to <code>chat</code>, which skips the documentation search. Jev reads 85% of those as questions (<code>need_info</code>).</p>
+<p>Users write again just as often after either route (72% and 71%). Almost no one says they are frustrated before leaving (0.4%).</p>
+</div>
+<div>
+<p class="cap" style="margin-top:0">Accuracy against the silver intent, 219 last messages:</p>
+<div class="duo">
+<div class="bad"><span class="big">47%</span><br>current router</div>
+<div class="good"><span class="big">95%</span><br>Jev, not in the vote, US$0.025 per 1,000</div>
+</div>
+<div class="rows" id="route2"></div>
+<p class="cap">Router decisions over all 32,428 user messages.</p>
+</div>
+</div></section>
+
+<section class="band" id="topics"><div class="wrap">
+<h2>BERTopic groups by subject; LDA grouped by language</h2>
+<div class="cols">
+<div>
+<p>LDA counts words. Spanish "crear" and Portuguese "criar" never appear together, so LDA's topics split by language (one topic is 98% Spanish). BERTopic groups messages by meaning with a multilingual model, and uses words only to name each group.</p>
+<p>We keep the number of topics where (1) topics don't follow language, (2) their word lists differ, and (3) the groups are clearly tighter than in shuffled data. BERTopic with 10 topics passes. No LDA setting does.</p>
+</div>
+</div>
+<div class="dia" style="margin-top:12px"><a href="topic_models.svg"><img src="topic_models.svg" alt="LDA uses one word-count vocabulary and splits by language; BERTopic cuts messages into pieces, embeds them multilingually, groups with UMAP and KMeans, and uses words only as labels"></a></div>
+<div class="two" style="margin-top:24px">
+<div class="scroll"><table>
+<thead><tr><th>Metric</th><th class="n">LDA, conv., k=8</th><th class="n">BERTopic, k=10</th><th>Rule</th></tr></thead>
+<tbody>
+<tr><td>Language NMI</td><td class="n">0.20</td><td class="n">0.02</td><td>≤ 0.1</td></tr>
+<tr><td>Silhouette gap over shuffled</td><td class="n">n/a</td><td class="n">0.18</td><td>≥ 0.1, then largest</td></tr>
+<tr><td>Stability across seeds</td><td class="n">0.34</td><td class="n">0.85</td><td>LDA only, ≥ 0.6</td></tr>
+<tr><td>Diversity</td><td class="n">0.85</td><td class="n">0.74</td><td>≥ 0.7</td></tr>
+<tr><td>Held-out NPMI</td><td class="n">0.34</td><td class="n">0.15</td><td>reported only</td></tr>
+</tbody></table>
+<p class="cap">Language NMI: 0 means the topic says nothing about the language. Silhouette gap: how much tighter the groups are than in shuffled data.</p></div>
+<div>
+<h3 style="margin-top:0">Language of each topic's conversations</h3>
+<div class="mix" id="mix"></div>
+<div class="legend"><span><i style="background:#257de0"></i>es</span><span><i style="background:#f47230"></i>pt</span><span><i style="background:#00b894"></i>en</span></div>
+</div>
+</div>
+<h3>Share of conversations that ended (crashed), by BERTopic topic</h3>
+<div class="rows" id="topicRows"></div>
+<p class="cap">Coral: above the 17% average. Right: share that crashed, of how many conversations.</p>
+</div></section>
+
+<section class="band" id="who"><div class="wrap two">
+<div>
+<h2>Routing predicts crashes; nothing predicts going quiet</h2>
+<p>Two questions, same model. <b>Ended</b>: did the conversation crash? <b>Left</b>: after an answer, did the user stop writing?</p>
+<p>Crashes: ROC-AUC 0.68 from routing alone, 0.73 with the text. Going quiet: 0.66 at best, close to guessing. So recommendation 4 asks users instead of predicting.</p>
+</div>
+<div><div class="rows" id="auc"></div><p class="cap">ROC-AUC: 0.5 is guessing, 1 is perfect. Each row adds features to the one above.</p>
+<h3>Share of answered messages the user left after</h3>
+<div class="rows" id="leftRows"></div></div>
+</div></section>
+
+<section class="band" id="cost"><div class="wrap two">
+<div>
+<h2>The whole run cost 52 cents</h2>
+<p>Every step logs rows, seconds, API calls and US$. Paid answers are cached, so a rerun is free.</p>
+<p>Cheapest judge: Jev, US$0.02 per 1,000 messages. Costliest: Jev router, US$1.14 per 1,000. Slowest step: the LDA comparison, 4 minutes.</p>
+</div>
+<div><div class="rows" id="usd"></div><p class="cap">US$ per paid step in this run. Local steps cost nothing.</p></div>
+</div>
+<div class="wrap top" style="padding:18px 22px;margin-top:24px;border-radius:6px"><h3 style="color:#fff;margin-top:0">Every step: rows in and cost</h3><div class="route" id="route"></div>
+<p class="key"><i style="background:color-mix(in srgb,#e6f5c8 55%,transparent)"></i>local step, free &nbsp; <i style="background:#e6f5c8"></i>paid model step. Bar width is rows in, log scale.</p></div></section>
+
+<section class="band" id="recs"><div class="wrap">
+<h2>Five changes, in order</h2>
+<ol class="recs">
+<li><b>Guard the documentation search.</b> Catch pasted code and logs before <code>magic_help_rag</code>, and let the guide answer when the search fails. 46% of crashes happen here. Also fix the <code>user_data</code> crash (228 conversations).</li>
+<li><b>Run Jev next to the router, logging only.</b> Check where they disagree, then switch. Do it after 1: more search traffic today means more crashes.</li>
+<li><b>Add an error-help branch</b> for the common error codes: <code>400 compiled_code</code>, <code>inputs_not_found_in_context_error</code>, <code>invalid_routing</code>, <code>httpError</code>.</li>
+<li><b>Ask whether an answer helped.</b> The text can't predict who leaves. Also test a shorter greeting against today's 38% who never reply.</li>
+<li><b>Correct the 219 silver labels by hand</b> in <code>data/gold_to_label.csv</code>; every score recomputes.</li>
+</ol>
+</div></section>
+
+<section class="band ask" id="changed"><div class="wrap">
+<h2>What changed in this version, and the limits</h2>
+<ul>
+<li><b>Language</b> is read from the user's words, not pasted code: 96% agreement, from 80%.</li>
+<li><b>Topics</b> use BERTopic. LDA stays only as the comparison.</li>
+<li><b>Entities</b> are scored per language, with at least 40 messages each.</li>
+<li><b>Who leaves</b> adds a second question: going quiet after an answer.</li>
+<li><b>Limits.</b> Labels come from models, not people. Every conversation gets a topic, even a vague one. "Left" includes conversations still open when the data was exported.</li>
+</ul>
+<p class="cap">Repo: github.com/Sr-santi/magic-help-routing-analysis (private). Numbers from the executed notebook, run 2026-12-07.</p>
+</div></section>
+</main>
+
+<script>
+{
+const fmt=n=>n.toLocaleString('en-US');
+const route=[
+['1. Parse JSON and path','pandas',15797,'conversations',''],
+['2. Routing metrics','pandas',15797,'conversations',''],
+['3. One row per user message','pandas',32699,'messages',''],
+['4. Message flags: code, errors, language','regex, lingua',32699,'messages',''],
+['5. Cap, drop acks, dedupe','pandas',27428,'messages',''],
+['6. Language check','Jev',600,'messages','US$0.01'],
+['6a. Silver labels, 3 chat models','OpenRouter',219,'messages','US$0.42'],
+['6b. NER strategies A–D','spaCy, regex, GLiNER',27428,'messages',''],
+['6c. Router audit and frustration','Jev',2650,'messages','US$0.07'],
+['7. Topics: BERTopic, LDA comparison','embeddings, UMAP, KMeans',27405,'messages','US$0.03'],
+['8. Two targets: ended, left','scikit-learn',9612,'conversations',''],
+['9. Read 10 by hand','you',10,'conversations','']];
+const lg=Math.log10(40000);
+document.getElementById('route').innerHTML='<div class="h">Step</div><div class="h hb">Rows in</div><div class="h" style="text-align:right">Rows</div><div class="h" style="text-align:right">Cost</div>'+
+route.map(r=>`<div class="s"><b>${r[0]}</b><br><span style="color:#b9d3c8;font-size:13px">${r[1]}</span></div><div class="track"><div class="bar${r[4]?' paid':''}" style="width:${(Math.log10(r[2])/lg*100).toFixed(1)}%"></div></div><div class="r">${fmt(r[2])} ${r[3].slice(0,4)}.</div><div class="c">${r[4]||'free'}</div>`).join('');
+
+const out=[['abandoned',7873,'#257de0'],['bounced',5949,'#8fb8e8'],['error',1820,'#ff6f59'],['feedback',95,'#00b894'],['goodbye',55,'#52514e'],['processing',5,'#c3c2b7']];
+const tot=out.reduce((a,b)=>a+b[1],0);
+document.getElementById('outcomes').innerHTML=out.map(o=>`<span style="width:${o[1]/tot*100}%;background:${o[2]}">${o[1]/tot>.08?Math.round(o[1]/tot*100)+'%':''}</span>`).join('');
+document.getElementById('outLegend').innerHTML=out.map(o=>`<span><i style="background:${o[2]}"></i>${o[0]} ${fmt(o[1])}</span>`).join('');
+
+const rows=(id,data,max,cls,val,min=0)=>{document.getElementById(id).innerHTML=data.map(d=>`<div>${d[0]}</div><div class="t"><i class="${cls?cls(d):''}" style="width:${((d[1]-min)/(max-min)*100).toFixed(1)}%"></i></div><div class="v">${val(d)}</div>`).join('')};
+rows('crash',[['RAG',845],['classifier',397],['guide',325],['user_data',228],['skill_eval',19],['others',6]],845,()=>'bad',d=>fmt(d[1]));
+rows('langRows',[['first version, raw text',.803],['stopwords, code stripped',.822],['lingua only',.800],['now: es/pt first, then lingua',.955]],1,d=>d[0].startsWith('now')?'':'q',d=>Math.round(d[1]*100)+'%');
+rows('nerRows',[['E Jev router',.901,'paid','US$1.14'],['F DeepSeek',.875,'paid','US$0.53'],['G Gemini Lite',.737,'paid','US$0.23'],['B patterns',.648,'','0.05 s'],['C spaCy + patterns',.505,'q','1.4 s'],['D GLiNER',.410,'q','58 s'],['A spaCy',.120,'q','1.3 s']],1,d=>d[2],d=>`${d[1].toFixed(2)} · ${d[3]}`);
+const nl=[['B patterns (pick)',.65,.68,.64],['A spaCy',.13,.14,.09],['D GLiNER',.40,.42,.41],['E Jev router',.90,.90,.90],['F DeepSeek',.89,.84,.87],['G Gemini Lite',.69,.88,.75]];
+document.getElementById('nerLang').innerHTML=nl.map(r=>`<tr${r[0].includes('pick')?' class="pick"':''}><td>${r[0]}</td>${r.slice(1).map(v=>`<td class="n">${v.toFixed(2)}</td>`).join('')}</tr>`).join('');
+rows('route2',[['need_info',16412],['chat',15219],['error',416],['not satisfied',344],['quit',56]],16412,d=>d[0]==='error'?'bad':'',d=>fmt(d[1]));
+
+const mix=[['LDA 0: google, flows, chat',.32,.64,.03,2361],['LDA 6: nodo, usuario, flujo',.98,.01,.01,4068],['LDA 5: user, tool, information',.63,.14,.23,506],
+['BERTopic 0: type, user, json',.64,.21,.15,1756],['BERTopic 7: buyer, venda, comprador',.61,.36,.03,761],['BERTopic 3: google, agente, datos',.76,.23,.02,1046]];
+const C=['#257de0','#f47230','#00b894'];
+document.getElementById('mix').innerHTML=mix.map(m=>`<div class="mixrow"><span>${m[0]} <em>${fmt(m[4])}</em></span><div class="stackbar thin">${m.slice(1,4).map((v,i)=>`<span style="width:${v*100}%;background:${C[i]}">${v>=.12?Math.round(v*100)+'%':''}</span>`).join('')}</div></div>`).join('');
+
+const tp=[['API integration and configuration',.304,1756],['API integration support',.277,112],['Node configuration and API integration',.231,1565],['Magic platform fundamentals',.142,906],['Magic Flow automation',.142,819],['Learning platform features',.137,931],['Chatbot integration support',.123,1222],['MCP integration configuration',.110,191],['Workflow automation assistance',.098,1046],['Financial data operations',.071,761]];
+rows('topicRows',tp,.35,d=>d[1]>.171?'bad':'',d=>`${Math.round(d[1]*100)}% <span style="color:var(--mute)">of ${fmt(d[2])}</span>`);
+rows('auc',[['ended: routing',.681],['ended: + message flags',.707],['ended: + NER and topics',.726],['left: routing',.646],['left: + message flags',.652],['left: + NER and topic',.659]],1,d=>d[0].startsWith('left')?'q':'',d=>d[1].toFixed(2),.5);
+rows('leftRows',[['topic: financial data operations',.36],['topic: workflow automation',.31],['routed to chat',.27],['all answered messages',.26],['routed to need_info',.24],['topic: node configuration',.19],['topic: API integration and config.',.19]],.4,d=>d[1]>.26?'bad':'',d=>Math.round(d[1]*100)+'%');
+rows('usd',[['6a. Jev router, gold',.2491],['6a. DeepSeek, gold',.1165],['6c. Jev audit, 2,650',.0671],['6a. Gemini Lite, gold',.0497],['7. names, Jev router',.0163],['6. language check, Jev',.0100],['7. names, DeepSeek',.0082],['7. names, Gemini Lite',.0040]],.2491,()=>'',d=>'US$'+d[1].toFixed(3));
+}
+</script>
+</body>
+</html>
